@@ -1026,17 +1026,59 @@
   const beyondOpen = document.querySelector("[data-open-beyond]");
   const beyondClose = document.querySelector("[data-close-beyond]");
   const beyondPanel = document.querySelector("[data-beyond-panel]");
+  /* the "Beyond Work" link in the top nav opens the machine straight away */
+  const BEYOND_HASH = "#beyond-work";
+  const navBeyond = document.querySelector(`.top-nav a[href="${BEYOND_HASH}"]`);
+  let beyondTrigger = null;
+  let navActiveBefore = null;
 
-  if (beyondDialog && beyondOpen) {
-    beyondOpen.addEventListener("click", () => {
-      if (beyondPanel) beyondPanel.scrollTop = 0;
-      beyondDialog.showModal();
-      document.body.classList.add("project-dialog-open");
-      /* once now so the first frame is right, again once the modal has settled */
-      requestAnimationFrame(relayout);
-      window.setTimeout(relayout, 140);
-      window.setTimeout(relayout, 420);
+  const openBeyond = (trigger) => {
+    if (!beyondDialog || beyondDialog.open) return;
+    beyondTrigger = trigger || beyondOpen;
+    if (beyondPanel) beyondPanel.scrollTop = 0;
+    beyondDialog.showModal();
+    document.body.classList.add("project-dialog-open");
+    /* once now so the first frame is right, again once the modal has settled */
+    requestAnimationFrame(relayout);
+    window.setTimeout(relayout, 140);
+    window.setTimeout(relayout, 420);
+  };
+
+  /* put the nav highlight back on whichever link was lit before the machine opened */
+  const restoreNav = (link) => {
+    document.querySelectorAll(".top-nav a").forEach((navLink) => {
+      const isCurrent = navLink === link;
+      navLink.classList.toggle("is-active", isCurrent);
+      if (isCurrent) navLink.setAttribute("aria-current", "page");
+      else navLink.removeAttribute("aria-current");
     });
+  };
+
+  if (beyondDialog) {
+    if (beyondOpen) beyondOpen.addEventListener("click", () => openBeyond(beyondOpen));
+
+    if (navBeyond) {
+      navBeyond.setAttribute("aria-haspopup", "dialog");
+      /* capture phase: runs before script.js moves the nav highlight, and stops the jump to the page footer */
+      document.addEventListener("click", (event) => {
+        if (!(event.target instanceof Element) || event.target.closest(".top-nav a") !== navBeyond) return;
+        /* cmd/ctrl-click still opens a new tab, which lands on #beyond-work and opens the machine there */
+        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        navActiveBefore = document.querySelector(".top-nav a.is-active");
+        openBeyond(navBeyond);
+      }, true);
+    }
+
+    /* a shared link ending in #beyond-work opens the machine too */
+    const openFromHash = () => {
+      if (window.location.hash === BEYOND_HASH) openBeyond(navBeyond || beyondOpen);
+    };
+    window.addEventListener("hashchange", openFromHash);
+    if (window.location.hash === BEYOND_HASH) {
+      if (document.readyState === "complete") openFromHash();
+      else window.addEventListener("load", openFromHash, { once: true });
+    }
 
     if (beyondClose) beyondClose.addEventListener("click", () => beyondDialog.close());
 
@@ -1046,7 +1088,17 @@
 
     beyondDialog.addEventListener("close", () => {
       document.body.classList.remove("project-dialog-open");
-      beyondOpen.focus({ preventScroll: true });
+      if (beyondTrigger === navBeyond) {
+        restoreNav(navActiveBefore || document.querySelector(".top-nav a"));
+        navActiveBefore = null;
+      }
+      /* drop the hash so closing and re-clicking the nav link always works */
+      if (window.location.hash === BEYOND_HASH && window.history.replaceState) {
+        window.history.replaceState(null, "", window.location.pathname + window.location.search);
+      }
+      const back = beyondTrigger || beyondOpen;
+      if (back) back.focus({ preventScroll: true });
+      beyondTrigger = null;
     });
   }
 

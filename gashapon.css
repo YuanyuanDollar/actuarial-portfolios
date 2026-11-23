@@ -1241,3 +1241,33 @@
     padding-bottom: 74px;
   }
 }
+
+/* opening: the dialog rises into place. Translate + fade only, so the
+   machine's measured geometry (coin, knob, tray) stays exact. */
+.beyond-dialog[open] {
+  animation: beyondRise 380ms cubic-bezier(0.2, 0.85, 0.25, 1) both;
+}
+
+.beyond-dialog[open]::backdrop {
+  animation: beyondFade 260ms ease both;
+}
+
+@keyframes beyondRise {
+  from {
+    opacity: 0;
+    transform: translateY(26px);
+  }
+}
+
+@keyframes beyondFade {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .beyond-dialog[open],
+  .beyond-dialog[open]::backdrop {
+    animation: none;
+  }
+}
